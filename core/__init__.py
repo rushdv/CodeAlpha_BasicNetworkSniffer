@@ -6,6 +6,7 @@ from .packet_parser import PacketParser, ParsedPacket
 from .formatter import OutputFormatter
 from .stats import TrafficStatistics
 from .sniffer_engine import SnifferEngine
+from .raw_socket_engine import RawSocketEngine
 
 __all__ = [
     "PacketParser",
@@ -13,4 +14,5 @@ __all__ = [
     "OutputFormatter",
     "TrafficStatistics",
     "SnifferEngine",
+    "RawSocketEngine",
 ]
