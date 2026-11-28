@@ -69,6 +69,22 @@ Examples:
     )
 
     parser.add_argument(
+        "--json",
+        type=str,
+        default=None,
+        dest="json_path",
+        help="Export parsed packet records and metadata to a structured JSON file.",
+    )
+
+    parser.add_argument(
+        "--csv",
+        type=str,
+        default=None,
+        dest="csv_path",
+        help="Export tabular packet summary and security alerts to a CSV file.",
+    )
+
+    parser.add_argument(
         "-v", "--verbose",
         action="store_true",
         help="Display detailed packet inspection including full payload hex dump.",
@@ -137,6 +153,8 @@ def main():
             show_payload=not args.no_payload,
             detect_threats=detect_threats,
             search_query=args.search_query,
+            json_path=args.json_path,
+            csv_path=args.csv_path,
             console=console,
         )
     else:
@@ -147,6 +165,8 @@ def main():
             verbose=args.verbose,
             show_payload=not args.no_payload,
             pcap_path=args.pcap_path,
+            json_path=args.json_path,
+            csv_path=args.csv_path,
             detect_threats=detect_threats,
             search_query=args.search_query,
             console=console,

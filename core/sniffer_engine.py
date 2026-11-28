@@ -13,6 +13,7 @@ from .packet_parser import PacketParser, ParsedPacket
 from .formatter import OutputFormatter
 from .stats import TrafficStatistics
 from .threat_detector import ThreatDetector
+from .exporter import DataExporter
 
 
 class SnifferEngine:
@@ -26,6 +27,8 @@ class SnifferEngine:
         verbose: bool = False,
         show_payload: bool = True,
         pcap_path: Optional[str] = None,
+        json_path: Optional[str] = None,
+        csv_path: Optional[str] = None,
         detect_threats: bool = True,
         search_query: Optional[str] = None,
         console: Optional[Console] = None,
@@ -41,6 +44,7 @@ class SnifferEngine:
         self.formatter = OutputFormatter(self.console)
         self.stats = TrafficStatistics()
         self.threat_detector = ThreatDetector(search_query=search_query) if detect_threats else None
+        self.exporter = DataExporter(json_path=json_path, csv_path=csv_path)
         self.packet_counter = 0
         self.captured_packets: List[Packet] = []
 
@@ -103,6 +107,7 @@ class SnifferEngine:
             )
 
         self.stats.update(parsed)
+        self.exporter.add_packet(parsed)
 
         if self.verbose:
             self.formatter.format_packet_verbose(parsed, self.packet_counter)
@@ -151,6 +156,9 @@ class SnifferEngine:
             self.stats.finalize()
             self.stats.display_summary(self.console)
             self._save_pcap()
+            saved_exports = self.exporter.finalize()
+            for exp in saved_exports:
+                self.console.print(f"[bold green]Successfully exported session data to:[/bold green] [cyan]{exp}[/cyan]")
 
     def _save_pcap(self):
         """Saves captured packets to the specified PCAP file path if enabled."""
