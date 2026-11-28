@@ -81,6 +81,20 @@ Examples:
     )
 
     parser.add_argument(
+        "-s", "--search",
+        type=str,
+        default=None,
+        dest="search_query",
+        help="Search query to highlight matching text or credentials within packet payloads.",
+    )
+
+    parser.add_argument(
+        "--no-threats",
+        action="store_true",
+        help="Disable passive threat detection (port scan & credential leakage alerts).",
+    )
+
+    parser.add_argument(
         "-l", "--list-interfaces",
         action="store_true",
         help="List all detected network interfaces on the host and exit.",
@@ -111,6 +125,8 @@ def main():
         list_interfaces(console)
         sys.exit(0)
 
+    detect_threats = not args.no_threats
+
     if args.engine == "socket":
         if args.filter:
             console.print("[yellow]Warning: BPF filters are not supported by the raw socket engine. Capturing all frames on interface.[/yellow]")
@@ -119,6 +135,8 @@ def main():
             count=args.count,
             verbose=args.verbose,
             show_payload=not args.no_payload,
+            detect_threats=detect_threats,
+            search_query=args.search_query,
             console=console,
         )
     else:
@@ -129,6 +147,8 @@ def main():
             verbose=args.verbose,
             show_payload=not args.no_payload,
             pcap_path=args.pcap_path,
+            detect_threats=detect_threats,
+            search_query=args.search_query,
             console=console,
         )
 

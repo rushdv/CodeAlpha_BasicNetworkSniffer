@@ -59,6 +59,9 @@ class ParsedPacket:
     payload_hex_dump: Optional[str] = None
     raw_payload: bytes = b""
 
+    # Security & Threat Alerts
+    threat_alerts: List[Any] = field(default_factory=list)
+
 
 class PacketParser:
     """Dissects Scapy packet objects into structured ParsedPacket records."""

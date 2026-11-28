@@ -14,6 +14,7 @@ from rich.console import Console
 from .packet_parser import ParsedPacket, PacketParser
 from .formatter import OutputFormatter
 from .stats import TrafficStatistics
+from .threat_detector import ThreatDetector
 
 
 class RawSocketEngine:
@@ -27,6 +28,8 @@ class RawSocketEngine:
         count: int = 0,
         verbose: bool = False,
         show_payload: bool = True,
+        detect_threats: bool = True,
+        search_query: Optional[str] = None,
         console: Optional[Console] = None,
     ):
         self.interface = interface or "lo"
@@ -37,6 +40,7 @@ class RawSocketEngine:
 
         self.formatter = OutputFormatter(self.console)
         self.stats = TrafficStatistics()
+        self.threat_detector = ThreatDetector(search_query=search_query) if detect_threats else None
         self.packet_counter = 0
 
     @staticmethod
@@ -236,6 +240,15 @@ class RawSocketEngine:
                 self.packet_counter += 1
 
                 parsed = self.dissect_frame(raw_data)
+                if self.threat_detector:
+                    parsed.threat_alerts = self.threat_detector.analyze(
+                        src_ip=parsed.src_ip,
+                        dst_ip=parsed.dst_ip,
+                        l4_proto=parsed.l4_proto,
+                        dst_port=parsed.dst_port,
+                        tcp_flags=parsed.tcp_flags,
+                        raw_payload=parsed.raw_payload,
+                    )
                 self.stats.update(parsed)
 
                 if self.verbose:
