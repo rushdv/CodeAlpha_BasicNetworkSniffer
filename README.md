@@ -2,42 +2,49 @@
 
 [![Python Version](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Security Tool](https://img.shields.io/badge/domain-Network%20Security-red.svg)]()
+[![Security Tool](https://img.shields.io/badge/domain-Network%20Security%20%7C%20NIDS-red.svg)]()
 [![CodeAlpha Internship](https://img.shields.io/badge/CodeAlpha-Cybersecurity%20Task%201-orange.svg)]()
 
-A modular, extensible, and high-performance **Basic Network Sniffer** implemented in Python using [Scapy](https://scapy.net/) and [Rich](https://github.com/Textualize/rich). Developed as part of the **CodeAlpha Cybersecurity Internship Program (Task 1)**.
+A modular, extensible, and high-performance **Basic Network Sniffer & Passive Threat Analyzer** implemented in Python using [Scapy](https://scapy.net/), Linux Raw Sockets (`AF_PACKET`), and [Rich](https://github.com/Textualize/rich). Developed as part of the **CodeAlpha Cybersecurity Internship Program (Task 1)**.
 
-This utility captures live network frames, dissects packet headers across multiple protocol layers (Data Link, Network, Transport, and Application), decodes raw payloads in real time with synchronized Hex/ASCII dumps, supports Berkeley Packet Filters (BPF), and exports captured sessions to industry-standard `.pcap` files for further inspection in Wireshark.
+This utility captures live network frames, dissects packet headers across multiple protocol layers (Data Link, Network, Transport, and Application), decodes raw payloads in real time with synchronized Hex/ASCII dumps, detects passive security threats (port scans, unencrypted credential leaks), supports Berkeley Packet Filters (BPF), and exports captured sessions to **PCAP (Wireshark)**, **JSON**, and **CSV** formats.
 
 ---
 
 ## Table of Contents
 - [Key Features](#key-features)
 - [Protocol Support & Analysis](#protocol-support--analysis)
+- [Dual Capturing Engines](#dual-capturing-engines)
+- [Passive Security Threat Detection](#passive-security-threat-detection)
 - [System Architecture](#system-architecture)
 - [Prerequisites & Permissions](#prerequisites--permissions)
 - [Installation & Setup](#installation--setup)
 - [Usage Guide & CLI Reference](#usage-guide--cli-reference)
-  - [1. Basic Continuous Sniffing](#1-basic-continuous-sniffing)
-  - [2. Filtering Traffic with BPF](#2-filtering-traffic-with-bpf)
-  - [3. Verbose Mode & Payload Hex Dumps](#3-verbose-mode--payload-hex-dumps)
-  - [4. Packet Limit & PCAP Export](#4-packet-limit--pcap-export)
-  - [5. Listing Detected Network Interfaces](#5-listing-detected-network-interfaces)
+  - [1. Continuous Sniffing (Scapy Engine)](#1-continuous-sniffing-scapy-engine)
+  - [2. Low-Level Linux Raw Socket Engine (`struct.unpack`)](#2-low-level-linux-raw-socket-engine-structunpack)
+  - [3. Filtering Traffic with BPF](#3-filtering-traffic-with-bpf)
+  - [4. Targeted Payload Pattern Search](#4-targeted-payload-pattern-search)
+  - [5. Exporting to PCAP, JSON, and CSV](#5-exporting-to-pcap-json-and-csv)
+  - [6. Listing Detected Network Interfaces](#6-listing-detected-network-interfaces)
+- [Automated Traffic Simulation Suite](#automated-traffic-simulation-suite)
 - [Session Summary & Analytics](#session-summary--analytics)
 - [Running Automated Tests](#running-automated-tests)
+- [In-Depth Learning Report](#in-depth-learning-report)
 - [Ethical & Legal Disclaimer](#ethical--legal-disclaimer)
 
 ---
 
 ## Key Features
 
+- **Dual Capturing Engine Architecture:** Switch seamlessly between **Scapy** (high-level with BPF support) and **Raw Socket** (pure C-style binary header unpacking using `struct.unpack`).
 - **Multi-Layer Protocol Dissection:** Extracts IP addresses, MAC addresses, port numbers, flags, sequence numbers, ICMP codes, and payload bytes.
+- **Passive Cyber Threat Engine:** Identifies TCP port scans, plaintext credential exposure (`password=`, `Authorization: Basic`, `Bearer`), and ICMP tunneling anomalies in real time.
+- **Targeted Payload Search (`--search`):** Real-time pattern matching for strings, tokens, and IOCs inside live packet payloads.
 - **Payload Hex & ASCII Inspection:** Generates Wireshark-style 16-byte dual hex/ASCII dumps with non-printable character sanitization.
-- **Berkeley Packet Filter (BPF) Syntax:** Filter traffic on the wire (e.g., `tcp port 80`, `icmp`, `udp and port 53`, `host 192.168.1.1`).
+- **Multi-Format Export Pipeline:** Export captured traffic to `.pcap` (Wireshark), structured `.json`, and tabular `.csv` files.
+- **Berkeley Packet Filter (BPF) Syntax:** Filter traffic directly in the kernel (e.g., `tcp port 80`, `icmp`, `udp port 53`).
 - **Real-Time Visual Stream:** Color-coded protocol badges, source/destination endpoints, and instant payload previews.
-- **Session Metrics & Statistics:** Calculates packet distribution by protocol, transfer volume, duration, and top communicating endpoints (Top Talkers).
-- **Wireshark Compatibility:** Exports captured frames directly to standard `.pcap` files.
-- **Graceful Lifecycle Management:** Handles `Ctrl+C` cleanly to display final statistics without data loss.
+- **Session Metrics & Statistics:** Calculates packet distribution by protocol, transfer volume, duration, threat summary, and Top 5 Talkers.
 
 ---
 
@@ -56,21 +63,53 @@ This utility captures live network frames, dissects packet headers across multip
 
 ---
 
+## Dual Capturing Engines
+
+1. **Scapy Backend (`--engine scapy` - Default):**
+   - High-level packet manipulation library.
+   - Supports kernel-level Berkeley Packet Filter (BPF) syntax.
+   - Generates industry-standard `.pcap` files for Wireshark inspection.
+
+2. **Raw Socket Backend (`--engine socket`):**
+   - Low-level direct socket access using Linux `socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL))`.
+   - Dissects binary frames byte-by-byte using Python's standard `struct.unpack` module.
+   - Demonstrates fundamental network stack mechanics without external protocol parsers.
+
+---
+
+## Passive Security Threat Detection
+
+The sniffer includes passive intrusion detection heuristics:
+- **Port Scan Detection (`PORT_SCAN`):** Flags source IPs making consecutive TCP SYN requests to $\ge 5$ different destination ports within a sliding window.
+- **Plaintext Credential Exposure (`CREDENTIAL_LEAK`):** Scans unencrypted application payloads (HTTP POST, Basic Auth, FTP, POP3) for credential patterns (`password=`, `pwd=`, `Authorization: Basic`, `Bearer token`).
+- **ICMP Anomaly (`ICMP_ANOMALY`):** Detects ICMP Echo packets with abnormally large payloads ($> 800$ bytes), indicating potential ICMP tunneling or covert data exfiltration.
+
+---
+
 ## System Architecture
 
 ```text
 CodeAlpha_BasicNetworkSniffer/
-├── sniffer.py              # Command-line entrypoint and argument parser
+├── sniffer.py              # CLI entrypoint and argument parser
 ├── requirements.txt        # Runtime dependencies (scapy, rich)
 ├── README.md               # Complete project documentation
+├── LEARNING_REPORT.md      # Comprehensive technical report on network protocols
 ├── core/
 │   ├── __init__.py         # Package exports
-│   ├── sniffer_engine.py   # Capture loop, interface detection, privilege validation, PCAP export
-│   ├── packet_parser.py    # Dissects frames into structured ParsedPacket objects
-│   ├── formatter.py        # Terminal rendering with Rich (stream and verbose views)
-│   └── stats.py            # Real-time traffic aggregation and summary tables
+│   ├── sniffer_engine.py   # Scapy capture loop, interface resolution, PCAP export
+│   ├── raw_socket_engine.py# Low-level Linux raw AF_PACKET engine with struct unpacking
+│   ├── threat_detector.py  # Passive security analyzer (port scans, credential leaks)
+│   ├── exporter.py         # Multi-format data exporter (JSON & CSV)
+│   ├── packet_parser.py    # Multi-layer protocol dissection into ParsedPacket objects
+│   ├── formatter.py        # Terminal rendering with Rich (stream & verbose views)
+│   └── stats.py            # Real-time traffic statistics and threat summary tables
+├── scripts/
+│   └── simulate_traffic.py # Benign traffic generator for instant evaluation
 └── tests/
     ├── test_parser.py      # Unit tests for multi-layer protocol dissection
+    ├── test_raw_socket.py  # Unit tests for raw struct unpacking routines
+    ├── test_threats.py     # Unit tests for port scan and credential leak detection
+    ├── test_exporter.py    # Unit tests for JSON and CSV exports
     └── test_stats.py       # Unit tests for metrics accumulation and formatting
 ```
 
@@ -82,7 +121,7 @@ Network packet sniffing operates at the Data Link/Network layer through raw sock
 
 - **Operating System:** Linux (Debian, Ubuntu, Kali, Arch, Fedora) or macOS
 - **Python:** Version 3.8 or higher
-- **Privileges:** `sudo` access to open raw socket descriptors
+- **Privileges:** `sudo` access or `CAP_NET_RAW` Linux capability
 
 ---
 
@@ -112,59 +151,67 @@ Network packet sniffing operates at the Data Link/Network layer through raw sock
 ### Command-Line Arguments
 
 ```text
-usage: sniffer.py [-h] [-i INTERFACE] [-f FILTER] [-c COUNT] [-w PCAP_PATH]
-                  [-v] [--no-payload] [-l]
+usage: sniffer.py [-h] [-i INTERFACE] [--engine {scapy,socket}] [-f FILTER]
+                  [-c COUNT] [-w PCAP_PATH] [--json JSON_PATH] [--csv CSV_PATH]
+                  [-v] [--no-payload] [-s SEARCH_QUERY] [--no-threats] [-l]
 
 Options:
   -h, --help            Show this help message and exit.
   -i, --interface IFACE Network interface to sniff on (e.g., eth0, wlan0, lo).
+  --engine {scapy,socket}
+                        Sniffing engine: 'scapy' (default) or 'socket' (low-level raw AF_PACKET).
   -f, --filter FILTER   BPF filter expression (e.g., "tcp", "udp port 53", "icmp").
   -c, --count COUNT     Number of packets to capture before stopping (0 = continuous).
   -w, --write PCAP      Save captured packets to a .pcap file.
+  --json JSON_PATH      Export parsed packets and security alerts to structured JSON.
+  --csv CSV_PATH        Export tabular packet records and alerts to CSV.
   -v, --verbose         Display comprehensive multi-layer inspection with full hex dump.
   --no-payload          Omit payload string in stream mode for a compact view.
-  -l, --list-interfaces List detected network interfaces on the system and exit.
+  -s, --search QUERY    Search and highlight specific text/token within packet payloads.
+  --no-threats          Disable passive threat and anomaly detection alerts.
+  -l, --list-interfaces List detected network interfaces on the host and exit.
 ```
 
 ---
 
 ### Examples
 
-#### 1. Basic Continuous Sniffing
+#### 1. Continuous Sniffing (Scapy Engine)
 Sniffs traffic on the default network interface until interrupted (`Ctrl+C`):
 ```bash
 sudo ./venv/bin/python3 sniffer.py
 ```
 
-#### 2. Filtering Traffic with BPF
-Sniff only DNS queries and responses on `eth0`:
+#### 2. Low-Level Linux Raw Socket Engine (`struct.unpack`)
+Run pure C-style low-level frame dissection on `lo`:
 ```bash
-sudo ./venv/bin/python3 sniffer.py -i eth0 -f "udp port 53"
+sudo ./venv/bin/python3 sniffer.py --engine socket -i lo -c 20
 ```
 
-Sniff only HTTP/HTTPS traffic:
+#### 3. Filtering Traffic with BPF
+Sniff only DNS queries and responses:
 ```bash
-sudo ./venv/bin/python3 sniffer.py -f "tcp port 80 or tcp port 443"
+sudo ./venv/bin/python3 sniffer.py -f "udp port 53"
 ```
 
-Sniff only ICMP (ping) packets:
+Sniff only ICMP (ping) packets on loopback:
 ```bash
 sudo ./venv/bin/python3 sniffer.py -i lo -f "icmp"
 ```
 
-#### 3. Verbose Mode & Payload Hex Dumps
-Inspect complete packet headers and dual Hex/ASCII payload representations:
+#### 4. Targeted Payload Pattern Search
+Search live packets for sensitive keywords or tokens (e.g., `admin`, `api_key`):
 ```bash
-sudo ./venv/bin/python3 sniffer.py -i lo -c 5 -v
+sudo ./venv/bin/python3 sniffer.py -s "admin"
 ```
 
-#### 4. Packet Limit & PCAP Export
-Capture 100 packets and save them to `capture.pcap` for Wireshark analysis:
+#### 5. Exporting to PCAP, JSON, and CSV
+Capture 50 packets and simultaneously export to PCAP, JSON, and CSV:
 ```bash
-sudo ./venv/bin/python3 sniffer.py -c 100 -w capture.pcap
+sudo ./venv/bin/python3 sniffer.py -c 50 -w capture.pcap --json packets.json --csv packets.csv
 ```
 
-#### 5. Listing Detected Network Interfaces
+#### 6. Listing Detected Network Interfaces
 List all network adapters available on the host (does not require root):
 ```bash
 ./venv/bin/python3 sniffer.py -l
@@ -172,23 +219,55 @@ List all network adapters available on the host (does not require root):
 
 ---
 
+## Automated Traffic Simulation Suite
+
+To demonstrate all features effortlessly without requiring external network traffic, a dedicated traffic generator is included:
+
+1. **In Terminal 1**, start the sniffer on the loopback interface:
+   ```bash
+   sudo ./venv/bin/python3 sniffer.py -i lo -v
+   ```
+
+2. **In Terminal 2**, run the traffic simulation script:
+   ```bash
+   sudo ./venv/bin/python3 scripts/simulate_traffic.py
+   ```
+
+**What the simulation generates:**
+- ICMP Echo Request/Reply packets.
+- Simulated DNS queries (UDP 53).
+- Benign HTTP GET traffic.
+- Plaintext credential leak (triggers `CREDENTIAL_LEAK` alert).
+- Rapid TCP SYN probes across 6 ports (triggers `PORT_SCAN` alert).
+
+---
+
 ## Session Summary & Analytics
 
-Upon capturing the designated number of packets or when terminated via `Ctrl+C`, the sniffer outputs a comprehensive session report:
+Upon capturing the designated packet count or upon `Ctrl+C`, the sniffer outputs a comprehensive session dashboard:
 
 ```text
 ======================================================================
             CAPTURE SESSION SUMMARY & STATISTICS
 ======================================================================
 Session Overview
-┏━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┓
-┃ Metric                 ┃ Value          ┃
-┡━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━┩
-│ Duration               │ 12.45 seconds  │
-│ Total Packets Captured │ 84             │
-│ Total Data Captured    │ 14.82 KB       │
-│ Average Capture Rate   │ 6.75 pkts/sec  │
-└────────────────────────┴────────────────┘
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┓
+┃ Metric                     ┃ Value          ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━┩
+│ Duration                   │ 12.45 seconds  │
+│ Total Packets Captured     │ 84             │
+│ Total Data Captured        │ 14.82 KB       │
+│ Average Capture Rate       │ 6.75 pkts/sec  │
+│ Security Alerts Triggered  │ 2 (Alerts!)    │
+└────────────────────────────┴────────────────┘
+
+🚨 Security Threats & Anomalies Detected
+┏━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Threat Type     ┃ Detections ┃ Latest Example / Target                        ┃
+┡━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ PORT_SCAN       │          1 │ Potential TCP port scan: probed 6 ports in 5.0s│
+│ CREDENTIAL_LEAK │          1 │ Plaintext credential detected: password=Secret │
+└─────────────────┴────────────┴────────────────────────────────━━━━━━━━━━━━━━━━┘
 
 Protocol Breakdown
 ┏━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━┓
@@ -205,7 +284,6 @@ Top Network Endpoints (Top 5)
 ┡━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━┩
 │ 192.168.1.100   │           48 │ 1.1.1.1            │               24 │
 │ 1.1.1.1         │           24 │ 192.168.1.100      │               36 │
-│ 192.168.1.1     │           12 │ 224.0.0.251        │               24 │
 └─────────────────┴──────────────┴────────────────────┴──────────────────┘
 ======================================================================
 ```
@@ -214,11 +292,17 @@ Top Network Endpoints (Top 5)
 
 ## Running Automated Tests
 
-A dedicated unit test suite tests packet decoding, layer dissection, and statistical calculations without requiring root privileges:
+Run the complete test suite covering protocol dissection, raw socket unpack routines, security threat heuristics, and multi-format exporters:
 
 ```bash
 ./venv/bin/python3 -m unittest discover -s tests
 ```
+
+---
+
+## In-Depth Learning Report
+
+For detailed academic analysis covering the **OSI 7-Layer Model**, packet encapsulation, TCP handshakes, promiscuous mode, and low-level binary struct unpacking, refer to the formal [LEARNING_REPORT.md](LEARNING_REPORT.md).
 
 ---
 

@@ -15,6 +15,7 @@ from .packet_parser import ParsedPacket, PacketParser
 from .formatter import OutputFormatter
 from .stats import TrafficStatistics
 from .threat_detector import ThreatDetector
+from .exporter import DataExporter
 
 
 class RawSocketEngine:
@@ -30,6 +31,8 @@ class RawSocketEngine:
         show_payload: bool = True,
         detect_threats: bool = True,
         search_query: Optional[str] = None,
+        json_path: Optional[str] = None,
+        csv_path: Optional[str] = None,
         console: Optional[Console] = None,
     ):
         self.interface = interface or "lo"
@@ -41,6 +44,7 @@ class RawSocketEngine:
         self.formatter = OutputFormatter(self.console)
         self.stats = TrafficStatistics()
         self.threat_detector = ThreatDetector(search_query=search_query) if detect_threats else None
+        self.exporter = DataExporter(json_path=json_path, csv_path=csv_path)
         self.packet_counter = 0
 
     @staticmethod
@@ -250,6 +254,7 @@ class RawSocketEngine:
                         raw_payload=parsed.raw_payload,
                     )
                 self.stats.update(parsed)
+                self.exporter.add_packet(parsed)
 
                 if self.verbose:
                     self.formatter.format_packet_verbose(parsed, self.packet_counter)
@@ -267,3 +272,6 @@ class RawSocketEngine:
                 pass
             self.stats.finalize()
             self.stats.display_summary(self.console)
+            saved_exports = self.exporter.finalize()
+            for exp in saved_exports:
+                self.console.print(f"[bold green]Successfully exported session data to:[/bold green] [cyan]{exp}[/cyan]")
