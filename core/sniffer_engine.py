@@ -99,11 +99,8 @@ class SnifferEngine:
         """Starts sniffing network packets."""
         if not self.check_privileges():
             self.console.print(
-                "[bold red]Permission Denied:[/bold red] Raw socket capturing requires root/administrator privileges.\n"
-                "[yellow]Please run this program with [bold]sudo[/bold]:\n"
-                f"    sudo {' '.join(sys.argv)}[/yellow]"
+                "[dim yellow]Notice: Running without UID 0. If socket creation fails, root privileges (sudo/su) or CAP_NET_RAW capability will be required.[/dim yellow]"
             )
-            sys.exit(1)
 
         resolved_iface = self._resolve_interface()
         self.formatter.print_banner(
@@ -123,8 +120,15 @@ class SnifferEngine:
             )
         except KeyboardInterrupt:
             self.console.print("\n[yellow]Capture interrupted by user (Ctrl+C).[/yellow]")
-        except PermissionError:
-            self.console.print("[bold red]Socket error: Insufficient permissions to sniff packets.[/bold red]")
+        except (PermissionError, OSError) as err:
+            self.console.print(
+                f"\n[bold red]Socket Error (Permission Denied):[/bold red] {err}\n"
+                "[yellow]Packet capture requires raw network socket privileges. Try one of the following:[/yellow]\n"
+                "  1. Run with sudo: [bold]sudo ./venv/bin/python3 sniffer.py[/bold] (or [bold]/usr/bin/sudo[/bold])\n"
+                "  2. Switch to root with su: [bold]su -c \"./venv/bin/python3 sniffer.py\"[/bold]\n"
+                "  3. Grant CAP_NET_RAW capability:\n"
+                "     [bold]sudo setcap cap_net_raw,cap_net_admin+eip $(readlink -f ./venv/bin/python3)[/bold]\n"
+            )
             sys.exit(1)
         except Exception as e:
             self.console.print(f"[bold red]Unexpected error during sniffing:[/bold red] {e}")
