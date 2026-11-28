@@ -13,6 +13,7 @@ from rich.console import Console
 from rich.table import Table
 
 from core.sniffer_engine import SnifferEngine
+from core.raw_socket_engine import RawSocketEngine
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -23,6 +24,7 @@ def parse_arguments() -> argparse.Namespace:
         epilog="""
 Examples:
   sudo python3 sniffer.py
+  sudo python3 sniffer.py --engine socket -i lo -c 20
   sudo python3 sniffer.py -i eth0 -c 50
   sudo python3 sniffer.py -i lo -f "icmp" -v
   sudo python3 sniffer.py -f "tcp port 80 or tcp port 443" -w captured_web.pcap
@@ -38,10 +40,17 @@ Examples:
     )
 
     parser.add_argument(
+        "--engine",
+        choices=["scapy", "socket"],
+        default="scapy",
+        help="Sniffing backend engine: 'scapy' (default, supports BPF and PCAP) or 'socket' (low-level Linux raw AF_PACKET).",
+    )
+
+    parser.add_argument(
         "-f", "--filter",
         type=str,
         default=None,
-        help='Berkeley Packet Filter (BPF) syntax (e.g., "tcp", "udp port 53", "host 192.168.1.1").',
+        help='Berkeley Packet Filter (BPF) syntax (e.g., "tcp", "udp port 53", "host 192.168.1.1"). Note: BPF filtering requires Scapy engine.',
     )
 
     parser.add_argument(
@@ -102,15 +111,26 @@ def main():
         list_interfaces(console)
         sys.exit(0)
 
-    engine = SnifferEngine(
-        interface=args.interface,
-        bpf_filter=args.filter,
-        count=args.count,
-        verbose=args.verbose,
-        show_payload=not args.no_payload,
-        pcap_path=args.pcap_path,
-        console=console,
-    )
+    if args.engine == "socket":
+        if args.filter:
+            console.print("[yellow]Warning: BPF filters are not supported by the raw socket engine. Capturing all frames on interface.[/yellow]")
+        engine = RawSocketEngine(
+            interface=args.interface,
+            count=args.count,
+            verbose=args.verbose,
+            show_payload=not args.no_payload,
+            console=console,
+        )
+    else:
+        engine = SnifferEngine(
+            interface=args.interface,
+            bpf_filter=args.filter,
+            count=args.count,
+            verbose=args.verbose,
+            show_payload=not args.no_payload,
+            pcap_path=args.pcap_path,
+            console=console,
+        )
 
     engine.start()
 
