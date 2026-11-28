@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""
+Basic Network Sniffer - CodeAlpha Cybersecurity Internship Project.
+
+A modular packet sniffing and traffic inspection utility built with Python and Scapy.
+Captures, analyzes, and displays network packets across Data Link, Network, Transport,
+and Application layers with hex/ASCII payload inspection, BPF filtering, and PCAP export.
+"""
+
+import argparse
+import sys
+from rich.console import Console
+from rich.table import Table
+
+from core.sniffer_engine import SnifferEngine
+
+
+def parse_arguments() -> argparse.Namespace:
+    """Parses command-line arguments."""
+    parser = argparse.ArgumentParser(
+        description="Basic Network Sniffer - Packet Analysis & Inspection Tool",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  sudo python3 sniffer.py
+  sudo python3 sniffer.py -i eth0 -c 50
+  sudo python3 sniffer.py -i lo -f "icmp" -v
+  sudo python3 sniffer.py -f "tcp port 80 or tcp port 443" -w captured_web.pcap
+  sudo python3 sniffer.py -l
+        """,
+    )
+
+    parser.add_argument(
+        "-i", "--interface",
+        type=str,
+        default=None,
+        help="Network interface to sniff on (e.g., eth0, wlan0, lo). Defaults to active interface.",
+    )
+
+    parser.add_argument(
+        "-f", "--filter",
+        type=str,
+        default=None,
+        help='Berkeley Packet Filter (BPF) syntax (e.g., "tcp", "udp port 53", "host 192.168.1.1").',
+    )
+
+    parser.add_argument(
+        "-c", "--count",
+        type=int,
+        default=0,
+        help="Number of packets to capture before exiting (default: 0 for continuous capture).",
+    )
+
+    parser.add_argument(
+        "-w", "--write",
+        type=str,
+        default=None,
+        dest="pcap_path",
+        help="Save captured packets to a .pcap file for Wireshark inspection.",
+    )
+
+    parser.add_argument(
+        "-v", "--verbose",
+        action="store_true",
+        help="Display detailed packet inspection including full payload hex dump.",
+    )
+
+    parser.add_argument(
+        "--no-payload",
+        action="store_true",
+        help="Hide payload ASCII string preview in streaming view for compact output.",
+    )
+
+    parser.add_argument(
+        "-l", "--list-interfaces",
+        action="store_true",
+        help="List all detected network interfaces on the host and exit.",
+    )
+
+    return parser.parse_args()
+
+
+def list_interfaces(console: Console):
+    """Prints detected network interfaces in a formatted table."""
+    interfaces = SnifferEngine.get_available_interfaces()
+    table = Table(title="Detected Network Interfaces", show_header=True, header_style="bold green")
+    table.add_column("Index", style="cyan", justify="right")
+    table.add_column("Interface Name", style="bold white")
+
+    for idx, iface in enumerate(interfaces, start=1):
+        table.add_row(str(idx), iface)
+
+    console.print(table)
+
+
+def main():
+    """Main execution entrypoint."""
+    console = Console()
+    args = parse_arguments()
+
+    if args.list_interfaces:
+        list_interfaces(console)
+        sys.exit(0)
+
+    engine = SnifferEngine(
+        interface=args.interface,
+        bpf_filter=args.filter,
+        count=args.count,
+        verbose=args.verbose,
+        show_payload=not args.no_payload,
+        pcap_path=args.pcap_path,
+        console=console,
+    )
+
+    engine.start()
+
+
+if __name__ == "__main__":
+    main()
