@@ -23,6 +23,8 @@ class TrafficStatistics:
         self.protocol_counts = Counter()
         self.src_ip_counts = Counter()
         self.dst_ip_counts = Counter()
+        self.threat_alerts = []
+        self.threat_type_counts = Counter()
 
     def update(self, packet: ParsedPacket):
         """Updates internal counters with information from a parsed packet."""
@@ -34,6 +36,11 @@ class TrafficStatistics:
             self.src_ip_counts[packet.src_ip] += 1
         if packet.dst_ip:
             self.dst_ip_counts[packet.dst_ip] += 1
+
+        if packet.threat_alerts:
+            for alert in packet.threat_alerts:
+                self.threat_alerts.append(alert)
+                self.threat_type_counts[alert.alert_type] += 1
 
     def finalize(self):
         """Marks the end of the capture session."""
@@ -63,12 +70,27 @@ class TrafficStatistics:
         if duration > 0:
             avg_rate = self.total_packets / duration
             overview_table.add_row("Average Capture Rate", f"{avg_rate:.2f} packets/sec")
+        overview_table.add_row("Security Alerts Triggered", f"[bold red]{len(self.threat_alerts)}[/bold red]" if self.threat_alerts else "[green]0 (Clean)[/green]")
 
         console.print(overview_table)
 
         if self.total_packets == 0:
             console.print("[dim yellow]No packets captured during this session.[/dim yellow]\n")
             return
+
+        # Security Threats Table (if any alerts detected)
+        if self.threat_alerts:
+            threat_table = Table(title="🚨 Security Threats & Anomalies Detected", show_header=True, header_style="bold red")
+            threat_table.add_column("Threat Type", style="bold yellow")
+            threat_table.add_column("Detections", justify="right", style="bold red")
+            threat_table.add_column("Latest Example / Target", style="white")
+
+            for t_type, count in self.threat_type_counts.most_common():
+                sample_alert = next((a for a in reversed(self.threat_alerts) if a.alert_type == t_type), None)
+                detail = f"{sample_alert.description}" if sample_alert else "-"
+                threat_table.add_row(t_type, str(count), detail)
+
+            console.print(threat_table)
 
         # Protocol Distribution Table
         proto_table = Table(title="Protocol Breakdown", show_header=True, header_style="bold green")

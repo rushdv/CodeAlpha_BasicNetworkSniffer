@@ -86,11 +86,24 @@ class OutputFormatter:
 
         self.console.print(line)
 
+        if packet.threat_alerts:
+            for alert in packet.threat_alerts:
+                color = "bold red" if alert.severity == "HIGH" else "bold yellow"
+                self.console.print(f"   [{color}]🚨 [SECURITY ALERT - {alert.alert_type}] {alert.description}[/{color}]")
+
     def format_packet_verbose(self, packet: ParsedPacket, packet_num: int):
         """Displays a structured multi-layer panel with full details and payload hex dump."""
         table = Table(show_header=False, box=None, padding=(0, 1))
         table.add_column("Field", style="bold cyan", width=18)
         table.add_column("Value", style="white")
+
+        # Security Alerts
+        if packet.threat_alerts:
+            alerts_text = "\n".join(
+                f"[bold red]🚨 [{a.alert_type}]:[/bold red] {a.description}"
+                for a in packet.threat_alerts
+            )
+            table.add_row("Security Alert:", alerts_text)
 
         # Layer 2 Details
         if packet.src_mac or packet.dst_mac:
